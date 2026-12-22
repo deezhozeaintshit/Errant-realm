@@ -1,0 +1,238 @@
+html,
+body {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  font-family: 'Inter', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  background-color: #14110e;
+  color: #efe2c4;
+  line-height: 1.45;
+  overscroll-behavior: none;
+}
+
+body {
+  background: radial-gradient(circle at 50% 42%, #2a2018 0%, #171310 58%, #0d0b09 100%);
+}
+
+a {
+  color: #e6b85c;
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+button {
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+#XRButtonWrapper {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  padding-bottom: 36px;
+  gap: 1rem;
+  text-align: center;
+  pointer-events: none;
+}
+
+#XRButtonWrapper > * {
+  pointer-events: auto;
+}
+
+#XRButtonWrapper h1 {
+  font-family: 'Cinzel', Georgia, serif;
+  font-weight: 700;
+  font-size: 1.75rem;
+  margin: 0;
+  color: #f2c96b;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.85);
+}
+
+.XRButton {
+  background: #231b14;
+  color: #f2d590;
+  border: 1px solid #c9973b;
+  cursor: pointer;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  border-radius: 6px;
+  font-family: 'Cinzel', Georgia, serif;
+  font-weight: 600;
+  font-size: 0.95rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 13px 30px;
+  min-width: 220px;
+  transition: transform 0.18s ease, background-color 0.18s ease, border-color 0.18s ease;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55);
+}
+
+.XRButton:hover {
+  transform: translateY(-1px);
+  background: #2f2318;
+  border-color: #f2c96b;
+}
+
+.XRButton:active {
+  transform: translateY(1px);
+}
+
+/* Crisp tavern-style minimal corner brand stamp on landing */
+.er-overlay-controls {
+  position: fixed;
+  top: 14px;
+  right: 14px;
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.er-overlay-controls > * {
+  pointer-events: auto;
+}
+
+.er-btn-subtle {
+  background: rgba(24, 19, 15, 0.92);
+  color: #e8cfa0;
+  border: 1px solid rgba(201, 151, 59, 0.5);
+  border-radius: 4px;
+  padding: 6px 12px;
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.er-btn-subtle:hover {
+  background: rgba(46, 35, 24, 0.96);
+  border-color: #f2c96b;
+  color: #fff3d1;
+}
+
+.er-credit-bar {
+  position: fixed;
+  right: 14px;
+  bottom: 12px;
+  z-index: 14;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: rgba(239, 226, 196, 0.65);
+  background: rgba(20, 16, 13, 0.8);
+  border: 1px solid rgba(201, 151, 59, 0.25);
+  padding: 4px 10px;
+  border-radius: 3px;
+  pointer-events: none;
+  font-family: 'Inter', sans-serif;
+}
+
+.er-world-hint {
+  position: fixed;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  z-index: 14;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: rgba(239, 226, 196, 0.72);
+  background: rgba(20, 16, 13, 0.84);
+  border: 1px solid rgba(201, 151, 59, 0.28);
+  padding: 4px 12px;
+  border-radius: 3px;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.er-signin-overlay {
+  position: fixed;
+  top: 14px;
+  left: 14px;
+  z-index: 25;
+  width: 268px;
+  background: rgba(20, 15, 12, 0.94);
+  border: 1.5px solid #c9973b;
+  border-radius: 8px;
+  padding: 12px 14px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.er-signin-title {
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  color: #f2c96b;
+  font-weight: 700;
+}
+
+.er-signin-sub {
+  font-size: 11px;
+  line-height: 1.38;
+  color: #d6c4a0;
+}
+
+.er-signin-status {
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  color: #c299ff;
+}
+
+.er-btn-primary {
+  background: #8c2224;
+  color: #fff3da;
+  border: 1.5px solid #f2c96b;
+  border-radius: 5px;
+  padding: 8px 12px;
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  transition: background-color 0.15s ease;
+}
+
+.er-btn-primary:hover {
+  background: #a82a2d;
+}
+
+.er-btn-gold {
+  background: #2f2214;
+  color: #f5d68a;
+  border: 1.5px solid #d9a441;
+  border-radius: 5px;
+  padding: 6px 12px;
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.er-btn-gold:hover {
+  background: #42301b;
+  border-color: #ffe099;
+}
+
+.er-btn-gold.is-active {
+  background: #5a3e12;
+  border-color: #ffde82;
+  color: #fff5d6;
+}
