@@ -1,0 +1,324 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private RPG progression state for a single signed-in Errant Realm player (PII isolated in private/contact).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID owning this profile (immutable)."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Player display name shown in the tavern."
+        },
+        "className": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Hero class name (e.g., Ranger)."
+        },
+        "level": {
+          "type": "integer",
+          "description": "Current RPG level (1 to 999)."
+        },
+        "xp": {
+          "type": "integer",
+          "description": "Current XP toward next level (0 to 1000000)."
+        },
+        "xpToNext": {
+          "type": "integer",
+          "description": "XP threshold required to level up (100 to 1000000)."
+        },
+        "streakDays": {
+          "type": "integer",
+          "description": "Consecutive daily streak count (0 to 3650)."
+        },
+        "strength": {
+          "type": "integer",
+          "description": "Strength attribute (1 to 999)."
+        },
+        "intellect": {
+          "type": "integer",
+          "description": "Intellect attribute (1 to 999)."
+        },
+        "charisma": {
+          "type": "integer",
+          "description": "Charisma attribute (1 to 999)."
+        },
+        "completedCount": {
+          "type": "integer",
+          "description": "Total completed quests (0 to 100000)."
+        },
+        "lootCount": {
+          "type": "integer",
+          "description": "Total loot items claimed (0 to 100000)."
+        },
+        "bossDefeatedCount": {
+          "type": "integer",
+          "description": "Total Golden Slime weekly bosses defeated (0 to 100000)."
+        },
+        "streakClaimedDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^$|^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "ISO calendar date (YYYY-MM-DD) when the daily ember streak bonus was last claimed."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of initial profile creation (immutable)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest profile update."
+        }
+      },
+      "required": [
+        "ownerId",
+        "displayName",
+        "className",
+        "level",
+        "xp",
+        "xpToNext",
+        "streakDays",
+        "strength",
+        "intellect",
+        "charisma",
+        "completedCount",
+        "lootCount",
+        "bossDefeatedCount",
+        "streakClaimedDate",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserPrivateContact": {
+      "title": "UserPrivateContact",
+      "description": "Strictly isolated PII document storing the signed-in user's email address.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID owning this contact record (immutable)."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254,
+          "description": "Verified account email address."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation (immutable)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest update."
+        }
+      },
+      "required": ["ownerId", "email", "createdAt", "updatedAt"]
+    },
+    "PlayerQuest": {
+      "title": "PlayerQuest",
+      "description": "A quest contract accepted or completed by the player in the tavern quest log.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID (immutable)."
+        },
+        "questId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Canonical quest identifier matching the document ID (immutable)."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Quest display title."
+        },
+        "task": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 280,
+          "description": "One-line real-life objective."
+        },
+        "xp": {
+          "type": "integer",
+          "description": "Base XP reward (1 to 5000)."
+        },
+        "attribute": {
+          "type": "string",
+          "enum": ["strength", "intellect", "charisma"],
+          "description": "Primary attribute associated with this quest."
+        },
+        "difficulty": {
+          "type": "integer",
+          "description": "Difficulty rating from 1 to 5."
+        },
+        "proofPrompt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 280,
+          "description": "Expected proof description."
+        },
+        "parchmentVariant": {
+          "type": "string",
+          "enum": ["aged", "guild", "royal", "arcane", "crimson", "charred"],
+          "description": "Parchment visual style variant."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["accepted", "completed"],
+          "description": "Quest state; completed is terminal and cannot be reverted."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of acceptance (immutable)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last status update."
+        }
+      },
+      "required": [
+        "ownerId",
+        "questId",
+        "title",
+        "task",
+        "xp",
+        "attribute",
+        "difficulty",
+        "proofPrompt",
+        "parchmentVariant",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "InventoryItem": {
+      "title": "InventoryItem",
+      "description": "Loot card earned from completing a quest chest or defeating the Golden Slime weekly boss.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID (immutable)."
+        },
+        "itemId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Canonical item identifier matching the document ID (immutable)."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Display name of the loot item."
+        },
+        "rarity": {
+          "type": "string",
+          "enum": ["Common", "Uncommon", "Rare", "Relic", "Legendary"],
+          "description": "Rarity tier."
+        },
+        "stat": {
+          "type": "string",
+          "enum": ["strength", "intellect", "charisma"],
+          "description": "Attribute boosted by this item."
+        },
+        "bonus": {
+          "type": "integer",
+          "description": "Numeric stat bonus (0 to 100)."
+        },
+        "flavor": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 280,
+          "description": "Short lore quote."
+        },
+        "color": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "description": "Hex text color matching rarity."
+        },
+        "glowColor": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 7,
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "description": "Hex glow color matching rarity."
+        },
+        "source": {
+          "type": "string",
+          "enum": ["chest", "boss", "api"],
+          "description": "Origin where the loot item was obtained."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of loot acquisition (immutable)."
+        }
+      },
+      "required": [
+        "ownerId",
+        "itemId",
+        "name",
+        "rarity",
+        "stat",
+        "bonus",
+        "flavor",
+        "color",
+        "glowColor",
+        "source",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only player RPG stats and daily streak tracking (no PII, no list queries)."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateContact" },
+      "description": "Split-collection PII isolation for user contact email; strictly owner-only get/create/update."
+    },
+    "/users/{userId}/quests/{questId}": {
+      "schema": { "$ref": "#/entities/PlayerQuest" },
+      "description": "Owner-scoped quest log subcollection with Master Gate parent verification and terminal completed state locking."
+    },
+    "/users/{userId}/inventory/{itemId}": {
+      "schema": { "$ref": "#/entities/InventoryItem" },
+      "description": "Owner-scoped loot inventory subcollection with Master Gate parent verification."
+    }
+  }
+}

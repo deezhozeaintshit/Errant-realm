@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import * as xb from 'xrblocks';
+import { onAuthStateChanged, type Unsubscribe, type User } from 'firebase/auth';
 import { SoundEngine } from '../audio/soundEngine.ts';
+import { auth, signInWithGooglePopup, signOutFirebase } from '../firebase.ts';
 import {
   ApiAuthError,
   ErrantRealmApiClient,
@@ -9,6 +11,13 @@ import {
   getStoredJwt,
   setStoredJwt,
 } from '../services/api.ts';
+import {
+  hydrateCloudStateForUser,
+  markQuestCompletedInCloud,
+  saveAcceptedQuest,
+  saveLootItemInCloud,
+  saveUserProgress,
+} from '../services/firestoreService.ts';
 import {
   ATTRIBUTE_LABELS,
   GARRICK_LINES,
@@ -152,6 +161,15 @@ export class ErrantRealmScript extends xb.Script {
   private networkOffline = false;
   private authRequired = false;
   private authStatusText = '';
+
+  // Firebase Auth & Firestore Cloud Save state
+  private firebaseAuthReady = false;
+  private firebaseUser: User | null = null;
+  private firebaseDisplayName = 'Ranger';
+  private firebaseStreakClaimedDate = '';
+  private bossDefeatedCount = 0;
+  private authUnsubscribe: Unsubscribe | null = null;
+  private signOutDomBtnEl: HTMLButtonElement | null = null;
 
   private player: PlayerState = cloneInitialPlayer();
   private displayedXp = 340;
@@ -417,6 +435,26 @@ export class ErrantRealmScript extends xb.Script {
 
     this.syncBodyState();
     this.exposeTestHook();
+
+    // Subscribe to Firebase Auth state (gates all Firestore reads/writes)
+    this.authUnsubscribe = onAuthStateChanged(auth, (user) => {
+      if (this.disposed) return;
+      this.firebaseAuthReady = true;
+      this.firebaseUser = user;
+      if (this.signOutDomBtnEl) {
+        this.signOutDomBtnEl.style.display = user ? 'inline-flex' : 'none';
+        if (user) {
+          this.signOutDomBtnEl.textContent = `Sign Out (${user.displayName?.split(' ')[0] ?? 'Cloud'})`;
+        }
+      }
+      if (user) {
+        this.firebaseDisplayName = user.displayName || 'Ranger';
+        this.hideSignInCard();
+        void this.syncFromFirebaseUser(user);
+      } else {
+        this.syncBodyState();
+      }
+    });
 
     // Start live auth/data bootstrap WITHOUT blocking scene paint
     this.bootstrapBackendOrAuth();
@@ -1189,11 +1227,25 @@ export class ErrantRealmScript extends xb.Script {
     });
     this.muteBtnEl = muteBtn;
 
-    container.append(resetBtn, bossBtn, demoBtn, muteBtn);
+    const signOutBtn = document.createElement('button');
+    signOutBtn.type = 'button';
+    signOutBtn.className = 'er-btn-subtle';
+    signOutBtn.textContent = 'Sign Out';
+    signOutBtn.style.display = 'none';
+    signOutBtn.setAttribute('aria-label', 'Sign out of Firebase');
+    signOutBtn.addEventListener('click', () => {
+      this.sound.unlock();
+      void signOutFirebase().catch((err) => {
+        console.error('[ErrantRealm] Firebase sign-out failed:', err);
+      });
+    });
+    this.signOutDomBtnEl = signOutBtn;
+
+    container.append(resetBtn, bossBtn, demoBtn, muteBtn, signOutBtn);
     document.body.appendChild(container);
     this.domOverlayEl = container;
 
-    // Top-left Google Sign-In overlay card (only shown when JWT absent & not in Demo Mode)
+    // Top-left Google Sign-In overlay card (only shown when JWT/Firebase absent & not in Demo Mode)
     const signInBox = document.createElement('div');
     signInBox.className = 'er-signin-overlay';
     signInBox.style.display = 'none';
@@ -1204,7 +1256,25 @@ export class ErrantRealmScript extends xb.Script {
 
     const sub = document.createElement('div');
     sub.className = 'er-signin-sub';
-    sub.textContent = 'Connect to your live Errant Realm profile, quests, and inventory.';
+    sub.textContent = 'Sync profile, quests, and loot to Firebase.';
+
+    const firebaseBtn = document.createElement('button');
+    firebaseBtn.type = 'button';
+    firebaseBtn.className = 'er-btn-gold';
+    firebaseBtn.textContent = 'Google Cloud Sign-In';
+    firebaseBtn.setAttribute('aria-label', 'Sign in with Google via Firebase');
+    firebaseBtn.addEventListener('click', async () => {
+      this.sound.unlock();
+      if (this.domSignInStatusEl) this.domSignInStatusEl.textContent = 'Opening Google Sign-In...';
+      try {
+        await signInWithGooglePopup();
+      } catch (err) {
+        if (this.domSignInStatusEl) {
+          this.domSignInStatusEl.textContent =
+            err instanceof Error ? err.message : 'Firebase sign-in cancelled.';
+        }
+      }
+    });
 
     const gisHost = document.createElement('div');
     gisHost.id = 'er-gis-btn-host';
@@ -1215,18 +1285,59 @@ export class ErrantRealmScript extends xb.Script {
 
     const demoQuick = document.createElement('button');
     demoQuick.type = 'button';
-    demoQuick.className = 'er-btn-gold';
+    demoQuick.className = 'er-btn-subtle';
     demoQuick.textContent = 'Preview in Demo Mode';
     demoQuick.addEventListener('click', () => {
       this.sound.unlock();
       this.toggleDemoMode(true);
     });
 
-    signInBox.append(title, sub, gisHost, status, demoQuick);
+    signInBox.append(title, sub, firebaseBtn, gisHost, status, demoQuick);
     document.body.appendChild(signInBox);
     this.domSignInEl = signInBox;
     this.domGisBtnHost = gisHost;
     this.domSignInStatusEl = status;
+  }
+
+  private async syncFromFirebaseUser(user: User): Promise<void> {
+    if (this.demoMode) return;
+    try {
+      const initialClaimed = this.readStreakClaimedToday() ? todayKey() : '';
+      const cloud = await hydrateCloudStateForUser(user, this.player, initialClaimed);
+      if (this.disposed) return;
+      this.player = cloud.player;
+      this.firebaseDisplayName = cloud.displayName;
+      this.firebaseStreakClaimedDate = cloud.streakClaimedDate;
+      this.bossDefeatedCount = cloud.bossDefeatedCount;
+      if (cloud.streakClaimedDate === todayKey()) {
+        this.markStreakClaimedToday();
+      }
+      if (cloud.quests.length > 0) {
+        this.acceptedQuests = cloud.quests;
+        this.refreshQuestLogUI();
+        for (const rig of this.cardRigs) {
+          const accepted = this.acceptedQuests.some((q) => q.id === rig.quest.id);
+          if (accepted) this.markBoardCardAccepted(rig, true);
+        }
+      }
+      if (cloud.inventory.length > 0) {
+        this.ownedInventory = cloud.inventory;
+      }
+      this.applyPlayerToHUD(false);
+      this.setSpeech(
+        `Welcome back, ${cloud.displayName.split(' ')[0]}. Your ledger is synced.`,
+        '#9b5cff'
+      );
+      this.syncBodyState();
+    } catch (err) {
+      console.error('[ErrantRealm] Firestore hydration failed:', err);
+      this.setSpeech('Cloud ledger unreachable right now. Local progress kept.', '#e0635a');
+    }
+  }
+
+  private getActiveFirebaseUid(): string | null {
+    if (this.demoMode || !this.firebaseAuthReady || !this.firebaseUser) return null;
+    return this.firebaseUser.uid;
   }
 
   // --- Auth & Live Production Backend Integration ---
@@ -1458,6 +1569,11 @@ export class ErrantRealmScript extends xb.Script {
     this.redrawHudCanvas();
   }
 
+  public enableDemoMode(): void {
+    if (!this.demoToggleBtn || this.demoMode) return;
+    this.toggleDemoMode(true);
+  }
+
   private toggleDemoMode(forceOn?: boolean): void {
     this.demoMode = forceOn !== undefined ? forceOn : !this.demoMode;
     this.demoToggleBtn.label = this.demoMode ? 'DEMO MODE: ON' : 'DEMO MODE: OFF';
@@ -1673,6 +1789,18 @@ export class ErrantRealmScript extends xb.Script {
 
       if (!this.ownedInventory.some((i) => i.id === drop.id)) {
         this.ownedInventory.push(drop);
+      }
+      this.bossDefeatedCount += 1;
+      const uid = this.getActiveFirebaseUid();
+      if (uid) {
+        void saveLootItemInCloud(uid, drop, 'boss').catch(() => {});
+        void saveUserProgress(
+          uid,
+          this.firebaseDisplayName,
+          this.player,
+          this.firebaseStreakClaimedDate,
+          this.bossDefeatedCount
+        ).catch(() => {});
       }
     }
 
@@ -1999,6 +2127,10 @@ export class ErrantRealmScript extends xb.Script {
     this.refreshQuestLogUI();
     this.sound.playWaxStamp();
     this.spawnBurst(QUEST_LOG_LOCAL_POS, 12, 'ember');
+    const uid = this.getActiveFirebaseUid();
+    if (uid) {
+      void saveAcceptedQuest(uid, quest).catch(() => {});
+    }
     this.syncBodyState();
   }
 
@@ -2137,11 +2269,25 @@ export class ErrantRealmScript extends xb.Script {
 
     if (this.streakBonus.eligible && result.streakBonusXp > 0) {
       this.markStreakClaimedToday();
+      this.firebaseStreakClaimedDate = todayKey();
       this.streakBonus = evaluateDailyStreakBonus(this.player.streakDays, true);
       this.hudStreakOverride = `EMBER BONUS +${result.streakBonusXp} XP!`;
       setTimeout(() => {
         if (!this.disposed) this.sound.playStreakBonusChime();
       }, 420);
+    }
+
+    const uid = this.getActiveFirebaseUid();
+    if (uid) {
+      if (quest) void markQuestCompletedInCloud(uid, quest.id).catch(() => {});
+      void saveLootItemInCloud(uid, loot, 'chest').catch(() => {});
+      void saveUserProgress(
+        uid,
+        this.firebaseDisplayName,
+        this.player,
+        this.firebaseStreakClaimedDate,
+        this.bossDefeatedCount
+      ).catch(() => {});
     }
 
     this.redrawHudCanvas();
@@ -2660,6 +2806,8 @@ export class ErrantRealmScript extends xb.Script {
 
   override dispose(): void {
     this.disposed = true;
+    this.authUnsubscribe?.();
+    this.authUnsubscribe = null;
     window.removeEventListener('keydown', this.keydownHandler);
     window.removeEventListener('pointerdown', this.pointerUnlockHandler);
     window.removeEventListener('pointerup', this.pointerUpHandler);

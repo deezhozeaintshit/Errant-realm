@@ -1,0 +1,272 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidShortId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 80 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isHexColor(val) {
+      return val is string && val.size() == 7 && val.matches('^#[0-9a-fA-F]{6}$');
+    }
+
+    function isValidAttribute(val) {
+      return val is string && val in ['strength', 'intellect', 'charisma'];
+    }
+
+    function isValidRarity(val) {
+      return val is string && val in ['Common', 'Uncommon', 'Rare', 'Relic', 'Legendary'];
+    }
+
+    function isValidParchment(val) {
+      return val is string && val in ['aged', 'guild', 'royal', 'arcane', 'crimson', 'charred'];
+    }
+
+    function isValidIsoDateOrEmpty(val) {
+      return val is string && val.size() <= 10 && val.matches('^$|^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function hasProfileParent(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'displayName', 'className', 'level', 'xp', 'xpToNext',
+          'streakDays', 'strength', 'intellect', 'charisma',
+          'completedCount', 'lootCount', 'bossDefeatedCount',
+          'streakClaimedDate', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'displayName', 'className', 'level', 'xp', 'xpToNext',
+          'streakDays', 'strength', 'intellect', 'charisma',
+          'completedCount', 'lootCount', 'bossDefeatedCount',
+          'streakClaimedDate', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.className is string && data.className.size() >= 1 && data.className.size() <= 40
+        && data.level is int && data.level >= 1 && data.level <= 999
+        && data.xp is int && data.xp >= 0 && data.xp <= 1000000
+        && data.xpToNext is int && data.xpToNext >= 100 && data.xpToNext <= 1000000
+        && data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 3650
+        && data.strength is int && data.strength >= 1 && data.strength <= 999
+        && data.intellect is int && data.intellect >= 1 && data.intellect <= 999
+        && data.charisma is int && data.charisma >= 1 && data.charisma <= 999
+        && data.completedCount is int && data.completedCount >= 0 && data.completedCount <= 100000
+        && data.lootCount is int && data.lootCount >= 0 && data.lootCount <= 100000
+        && data.bossDefeatedCount is int && data.bossDefeatedCount >= 0 && data.bossDefeatedCount <= 100000
+        && isValidIsoDateOrEmpty(data.streakClaimedDate)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPrivateContact(data, userId) {
+      return data.keys().hasAll(['ownerId', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'email', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPlayerQuest(data, userId, questId) {
+      return data.keys().hasAll([
+          'ownerId', 'questId', 'title', 'task', 'xp', 'attribute',
+          'difficulty', 'proofPrompt', 'parchmentVariant', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'questId', 'title', 'task', 'xp', 'attribute',
+          'difficulty', 'proofPrompt', 'parchmentVariant', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid
+        && data.questId is string && data.questId == questId && isValidShortId(data.questId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.task is string && data.task.size() >= 1 && data.task.size() <= 280
+        && data.xp is int && data.xp >= 1 && data.xp <= 5000
+        && isValidAttribute(data.attribute)
+        && data.difficulty is int && data.difficulty >= 1 && data.difficulty <= 5
+        && data.proofPrompt is string && data.proofPrompt.size() >= 1 && data.proofPrompt.size() <= 280
+        && isValidParchment(data.parchmentVariant)
+        && data.status is string && data.status in ['accepted', 'completed']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInventoryItem(data, userId, itemId) {
+      return data.keys().hasAll([
+          'ownerId', 'itemId', 'name', 'rarity', 'stat', 'bonus',
+          'flavor', 'color', 'glowColor', 'source', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'itemId', 'name', 'rarity', 'stat', 'bonus',
+          'flavor', 'color', 'glowColor', 'source', 'createdAt'
+        ])
+        && data.ownerId is string && data.ownerId == userId && data.ownerId == request.auth.uid
+        && data.itemId is string && data.itemId == itemId && isValidShortId(data.itemId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && isValidRarity(data.rarity)
+        && isValidAttribute(data.stat)
+        && data.bonus is int && data.bonus >= 0 && data.bonus <= 100
+        && data.flavor is string && data.flavor.size() >= 1 && data.flavor.size() <= 280
+        && isHexColor(data.color)
+        && isHexColor(data.glowColor)
+        && data.source is string && data.source in ['chest', 'boss', 'api']
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection: /users/{userId} (Owner-Only RPG Profile, No PII, No List) ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Progress update (XP, level, stats, streak, boss count)
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'className', 'level', 'xp', 'xpToNext',
+            'streakDays', 'strength', 'intellect', 'charisma',
+            'completedCount', 'lootCount', 'bossDefeatedCount',
+            'streakClaimedDate', 'updatedAt'
+          ])
+        );
+
+      allow delete: if false;
+
+      // --- Split Collection PII: /users/{userId}/private/{docId} ---
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidShortId(docId) && docId == 'contact' && isOwner(userId);
+        allow list: if false;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && docId == 'contact'
+          && isValidPrivateContact(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasProfileParent(userId);
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && docId == 'contact'
+          && isValidPrivateContact(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt'])
+          && hasProfileParent(userId);
+
+        allow delete: if false;
+      }
+
+      // --- Subcollection: /users/{userId}/quests/{questId} ---
+      match /quests/{questId} {
+        allow get: if isValidId(userId) && isValidShortId(questId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidShortId(questId)
+          && isValidPlayerQuest(incoming(), userId, questId)
+          && incoming().status == 'accepted'
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasProfileParent(userId);
+
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidShortId(questId)
+          && isValidPlayerQuest(incoming(), userId, questId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().questId == existing().questId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          // Terminal State Lock: completed quests can never be modified or reverted
+          && existing().status != 'completed'
+          && (
+            // Action: Complete quest
+            (incoming().status == 'completed'
+              && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+          )
+          && hasProfileParent(userId);
+
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidShortId(questId)
+          && existing().ownerId == request.auth.uid
+          && existing().status != 'completed'
+          && hasProfileParent(userId);
+      }
+
+      // --- Subcollection: /users/{userId}/inventory/{itemId} ---
+      match /inventory/{itemId} {
+        allow get: if isValidId(userId) && isValidShortId(itemId) && isOwner(userId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidShortId(itemId)
+          && isValidInventoryItem(incoming(), userId, itemId)
+          && incoming().createdAt == request.time
+          && hasProfileParent(userId);
+
+        allow update: if false;
+
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidShortId(itemId)
+          && existing().ownerId == request.auth.uid
+          && hasProfileParent(userId);
+      }
+    }
+  }
+}
