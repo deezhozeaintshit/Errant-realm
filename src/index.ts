@@ -1,5 +1,6 @@
 import * as xb from 'xrblocks';
 import { ErrantRealmScript } from './game/errantRealm.ts';
+import { FullscreenController } from './xr/fullscreenController.ts';
 import { XREntryController } from './xr/xrSessionController.ts';
 import { XR_OPTIONAL_FEATURES } from './xr/xrSessionHelpers.ts';
 
@@ -25,12 +26,21 @@ document.addEventListener('DOMContentLoaded', async () => {
   xb.add(game);
 
   let xrController: XREntryController | null = null;
+  let fsController: FullscreenController | null = null;
   try {
     await xb.init(options);
     xrController = new XREntryController({
       onEnableDemoMode: () => game.enableDemoMode(),
+      onUserGestureEnter: () => fsController?.enterFromUserGesture(),
+      onDemoModeChanged: () => fsController?.syncDemoVisibility(),
+    });
+    fsController = new FullscreenController({
+      isDemoMode: () => xrController?.isDemoModeActive() ?? false,
+      isPresentingXR: () => xrController?.isPresentingXR() ?? false,
+      onFullscreenExit: () => xrController?.restoreLandingUI(),
     });
     await xrController.initialize();
+    fsController.syncDemoVisibility();
   } catch (err) {
     console.error('[ErrantRealm XR] Startup error:', err);
   }
@@ -38,6 +48,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   window.addEventListener(
     'beforeunload',
     () => {
+      fsController?.dispose();
       xrController?.dispose();
     },
     { once: true }

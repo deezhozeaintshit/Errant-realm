@@ -16,6 +16,8 @@ type XRStatusTone = 'info' | 'warn' | 'error' | 'ok';
 
 export interface XREntryControllerOptions {
   onEnableDemoMode: () => void;
+  onUserGestureEnter?: () => Promise<void> | void;
+  onDemoModeChanged?: () => void;
 }
 
 /**
@@ -70,7 +72,7 @@ export class XREntryController {
     this.demoBtn.className = 'er-btn-gold er-xr-demo-btn';
     this.demoBtn.textContent = 'Demo Mode';
     this.demoBtn.addEventListener('click', () => {
-      void this.activateDemoMode('Demo mode is on. Drag or use WASD to explore.');
+      void this.handleDemoButtonClick();
     });
 
     btnRow.append(this.enterBtn, this.demoBtn);
@@ -242,8 +244,29 @@ export class XREntryController {
     } catch (err) {
       console.warn('[ErrantRealm XR] Failed to switch scene to Demo Mode:', err);
     }
+    this.opts.onDemoModeChanged?.();
 
     await this.ensureDemoPreviewRunning();
+  }
+
+  public isDemoModeActive(): boolean {
+    return this.isDemoActive;
+  }
+
+  public isPresentingXR(): boolean {
+    return this.isPresenting();
+  }
+
+  public restoreLandingUI(): void {
+    if (this.disposed || this.isPresenting()) return;
+    this.setLandingHidden(false);
+    this.setButtonsBusy(false);
+  }
+
+  private async handleDemoButtonClick(): Promise<void> {
+    // Request fullscreen synchronously inside the Demo Mode tap gesture; continue if denied.
+    void this.opts.onUserGestureEnter?.();
+    await this.activateDemoMode('Demo mode is on. Drag or use WASD to explore.');
   }
 
   private async ensureDemoPreviewRunning(): Promise<void> {
@@ -270,6 +293,8 @@ export class XREntryController {
       return;
     }
 
+    // Request fullscreen synchronously inside the Enter XR tap gesture; continue if denied.
+    void this.opts.onUserGestureEnter?.();
     await this.startXRSession();
   }
 
