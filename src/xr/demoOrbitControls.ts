@@ -48,7 +48,10 @@ export class DemoOrbitControls {
 
   private canControl(pointerType: string): boolean {
     if (this.disposed || !this.opts.isActive()) return false;
-    if (pointerType === 'touch') return true;
+    // Touch is owned exclusively by DemoTouchControls; ignore emulated mouse events too.
+    if (pointerType === 'touch') return false;
+    const guard = (window as Window & { __erTouchGuard?: () => boolean }).__erTouchGuard;
+    if (guard?.()) return false;
     return !this.opts.isSimulatorHandlingMouse();
   }
 
@@ -56,7 +59,7 @@ export class DemoOrbitControls {
     if (!this.canControl(ev.pointerType)) return;
     if (ev.pointerType === 'mouse' && ev.button !== 0 && ev.button !== 2) return;
     // Ignore drags starting on interactive DOM overlays
-    if (ev.target instanceof Element && ev.target.closest('button, a, input, select, .er-signin-overlay, .er-xr-landing, .er-overlay-controls')) {
+    if (ev.target instanceof Element && ev.target.closest('button, a, input, select, .er-signin-overlay, .er-xr-landing, .er-overlay-controls, .er-fs-corner, .er-touch-buttons')) {
       return;
     }
 

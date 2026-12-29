@@ -373,3 +373,134 @@ button {
   opacity: 0.45;
   cursor: not-allowed;
 }
+
+/* --- Demo Mode Phone Touch Controls --- */
+
+.er-joy-base {
+  position: fixed;
+  width: 118px;
+  height: 118px;
+  margin-left: -59px;
+  margin-top: -59px;
+  border-radius: 50%;
+  background: rgba(18, 13, 10, 0.34);
+  border: 2px solid rgba(242, 201, 107, 0.62);
+  box-shadow: 0 0 18px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  z-index: 31;
+}
+
+.er-joy-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: rgba(242, 201, 107, 0.56);
+  border: 2px solid rgba(255, 243, 210, 0.85);
+  transform: translate(-50%, -50%);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+
+.er-crosshair-dot {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  margin-top: -4px;
+  border-radius: 50%;
+  background: rgba(255, 245, 214, 0.88);
+  border: 1.5px solid rgba(20, 14, 10, 0.85);
+  box-shadow: 0 0 8px rgba(242, 201, 107, 0.75);
+  pointer-events: none;
+  z-index: 28;
+  transition: transform 0.14s ease, opacity 0.14s ease;
+}
+
+.er-crosshair-dot.is-pulse {
+  animation: erCrosshairPulse 0.22s ease;
+}
+
+@keyframes erCrosshairPulse {
+  0% { transform: scale(1); }
+  50% { transform: scale(2.1); }
+  100% { transform: scale(1); }
+}
+
+.er-touch-buttons {
+  position: fixed;
+  right: max(14px, env(safe-area-inset-right));
+  bottom: max(60px, calc(env(safe-area-inset-bottom) + 52px));
+  z-index: 31;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.er-touch-buttons[hidden] {
+  display: none !important;
+}
+
+.er-touch-btn {
+  min-width: 56px;
+  min-height: 56px;
+  padding: 0 10px;
+  border-radius: 12px;
+  background: rgba(18, 13, 10, 0.56);
+  border: 1.5px solid rgba(201, 151, 59, 0.78);
+  color: #f5dfb0;
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42);
+}
+
+.er-touch-btn:active {
+  background: rgba(140, 34, 36, 0.8);
+  border-color: #ffe099;
+  transform: scale(0.95);
+}
+
+#er-touch-interact {
+  border-color: rgba(194, 153, 255, 0.82);
+  color: #f0e3ff;
+}
+
+.er-touch-hint {
+  position: fixed;
+  left: 50%;
+  top: max(62px, calc(env(safe-area-inset-top) + 48px));
+  transform: translateX(-50%);
+  z-index: 38;
+  max-width: min(86vw, 420px);
+  padding: 9px 16px;
+  border-radius: 8px;
+  background: rgba(18, 13, 10, 0.9);
+  border: 1.5px solid rgba(242, 201, 107, 0.78);
+  color: #f5dfb0;
+  font-size: 12px;
+  font-weight: 500;
+  text-align: center;
+  pointer-events: none;
+  opacity: 1;
+  transition: opacity 0.42s ease;
+}
+
+.er-touch-hint.is-fading {
+  opacity: 0;
+}
+
+.er-touch-hint[hidden] {
+  display: none !important;
+}

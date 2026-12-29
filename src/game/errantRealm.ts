@@ -1982,6 +1982,76 @@ export class ErrantRealmScript extends xb.Script {
     }
   }
 
+  public triggerPrimaryAction(): void {
+    this.sound.unlock();
+    this.throwOrbAtBoss();
+  }
+
+  /**
+   * Raycasts from NDC coordinates (e.g. touch tap or center crosshair 0,0) and
+   * triggers the exact same action as XR pinch on quest cards, Garrick, chest,
+   * or Golden Slime boss, with a brief scale highlight for tap confirmation.
+   */
+  public interactAtNDC(ndcX: number, ndcY: number): boolean {
+    const camera = xb.core.camera;
+    if (!camera) return false;
+
+    const raycaster = new THREE.Raycaster();
+    raycaster.setFromCamera(new THREE.Vector2(ndcX, ndcY), camera);
+
+    const targets: THREE.Object3D[] = [this.tavernRoot, this.bossRoot];
+    const hits = raycaster.intersectObjects(targets, true);
+
+    for (const hit of hits) {
+      let cur: THREE.Object3D | null = hit.object;
+      while (cur) {
+        const kind = cur.userData?.kind;
+        if (
+          kind === 'quest-card' ||
+          kind === 'garrick' ||
+          kind === 'chest' ||
+          kind === 'boss'
+        ) {
+          this.sound.unlock();
+          const highlightTarget =
+            cur.parent && cur.parent !== this.tavernRoot && cur.parent !== this.bossRoot
+              ? cur.parent
+              : cur;
+          this.pulseTouchHighlight(highlightTarget);
+
+          if (kind === 'quest-card') {
+            const rig = this.cardRigs[cur.userData.slotIndex];
+            if (rig) {
+              this.acceptQuestCard(rig);
+              return true;
+            }
+          } else if (kind === 'garrick') {
+            this.tellGarrickRumor();
+            return true;
+          } else if (kind === 'chest') {
+            this.openTreasureChest();
+            return true;
+          } else if (kind === 'boss') {
+            this.throwOrbAtBoss(cur.userData.unitId);
+            return true;
+          }
+        }
+        cur = cur.parent;
+      }
+    }
+    return false;
+  }
+
+  private pulseTouchHighlight(obj: THREE.Object3D): void {
+    const baseScale = obj.scale.clone();
+    obj.scale.multiplyScalar(1.09);
+    window.setTimeout(() => {
+      if (!this.disposed) {
+        obj.scale.copy(baseScale);
+      }
+    }, 180);
+  }
+
   private handleKeyDown(e: KeyboardEvent): void {
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
     const key = e.key.toLowerCase();
