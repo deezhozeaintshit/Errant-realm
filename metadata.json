@@ -2,5 +2,7 @@
   "name": "Errant Realm",
   "description": "A real-life XR tabletop RPG by Beatshredder Digital. Reality Is The Game.",
   "requestFramePermissions": [],
-  "majorCapabilities": []
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }
